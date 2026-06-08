@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GeoAsset — Geospatial Asset Mapping Dashboard</title>
+
+  <!-- Leaflet.js -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <link rel="stylesheet" href="/static/css/style.css"/>
+</head>
+<body>
+
+<!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">
+      <span class="logo-icon"><i class="fa-solid fa-earth-asia"></i></span>
+      <div>
+        <span class="logo-title">GeoAsset</span>
+        <span class="logo-sub">Asset Mapping Dashboard</span>
+      </div>
+    </div>
+    <button class="sidebar-toggle" id="sidebarToggle"><i class="fa-solid fa-bars"></i></button>
+  </div>
+
+  <!-- Stats cards -->
+  <div class="stat-grid">
+    <div class="stat-card total">
+      <i class="fa-solid fa-database"></i>
+      <div><span id="statTotal">0</span><small>Total</small></div>
+    </div>
+    <div class="stat-card active">
+      <i class="fa-solid fa-circle-check"></i>
+      <div><span id="statActive">0</span><small>Active</small></div>
+    </div>
+    <div class="stat-card maintenance">
+      <i class="fa-solid fa-wrench"></i>
+      <div><span id="statMaint">0</span><small>Maintenance</small></div>
+    </div>
+    <div class="stat-card inactive">
+      <i class="fa-solid fa-circle-xmark"></i>
+      <div><span id="statInactive">0</span><small>Inactive</small></div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filter-section">
+    <label class="filter-label"><i class="fa-solid fa-magnifying-glass"></i> Search Assets</label>
+    <input type="text" id="searchInput" class="filter-input" placeholder="Name or description…"/>
+
+    <label class="filter-label"><i class="fa-solid fa-tag"></i> Asset Type</label>
+    <select id="typeFilter" class="filter-select">
+      <option value="All">All Types</option>
+      <option value="Energy">Energy</option>
+      <option value="Infrastructure">Infrastructure</option>
+      <option value="Security">Security</option>
+      <option value="Telecom">Telecom</option>
+      <option value="Transport">Transport</option>
+      <option value="Environment">Environment</option>
+    </select>
+
+    <label class="filter-label"><i class="fa-solid fa-signal"></i> Status</label>
+    <select id="statusFilter" class="filter-select">
+      <option value="All">All Statuses</option>
+      <option value="Active">Active</option>
+      <option value="Inactive">Inactive</option>
+      <option value="Maintenance">Maintenance</option>
+    </select>
+
+    <button class="btn btn-primary btn-full" id="applyFilters">
+      <i class="fa-solid fa-filter"></i> Apply Filters
+    </button>
+    <button class="btn btn-ghost btn-full" id="resetFilters">
+      <i class="fa-solid fa-rotate-left"></i> Reset
+    </button>
+  </div>
+
+  <!-- Asset list -->
+  <div class="asset-list-header">
+    <span>Assets <span class="badge" id="assetCount">0</span></span>
+    <button class="btn btn-accent btn-sm" id="addAssetBtn">
+      <i class="fa-solid fa-plus"></i> Add
+    </button>
+  </div>
+  <div class="asset-list" id="assetList">
+    <div class="loading-spinner"><i class="fa-solid fa-spinner fa-spin"></i> Loading…</div>
+  </div>
+</aside>
+
+<!-- ── Main Content ────────────────────────────────────────────────────── -->
+<main class="main-content">
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn btn-ghost" id="mobileSidebarToggle"><i class="fa-solid fa-bars"></i></button>
+      <span class="topbar-title">Geospatial Asset Map</span>
+    </div>
+    <div class="topbar-right">
+      <div class="coord-display" id="coordDisplay">
+        <i class="fa-solid fa-crosshairs"></i> Hover map for coordinates
+      </div>
+      <button class="btn btn-primary btn-sm" id="nearbyBtn">
+        <i class="fa-solid fa-location-dot"></i> Find Nearby
+      </button>
+      <div class="layer-switcher">
+        <button class="layer-btn active" data-layer="streets"><i class="fa-solid fa-map"></i></button>
+        <button class="layer-btn" data-layer="satellite"><i class="fa-solid fa-satellite"></i></button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Map -->
+  <div id="map"></div>
+
+  <!-- Type distribution bar -->
+  <div class="type-bar" id="typeBar"></div>
+</main>
+
+<!-- ── Add / Edit Asset Modal ─────────────────────────────────────────── -->
+<div class="modal-overlay" id="assetModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modalTitle">Add New Asset</span>
+      <button class="modal-close" id="closeModal"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="assetId"/>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Asset Name *</label>
+          <input type="text" id="assetName" placeholder="e.g. Wind Turbine A1"/>
+        </div>
+        <div class="form-group">
+          <label>Type *</label>
+          <select id="assetType">
+            <option value="Energy">Energy</option>
+            <option value="Infrastructure">Infrastructure</option>
+            <option value="Security">Security</option>
+            <option value="Telecom">Telecom</option>
+            <option value="Transport">Transport</option>
+            <option value="Environment">Environment</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Latitude *</label>
+          <input type="number" id="assetLat" placeholder="28.6139" step="0.0001"/>
+        </div>
+        <div class="form-group">
+          <label>Longitude *</label>
+          <input type="number" id="assetLng" placeholder="77.2090" step="0.0001"/>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Status *</label>
+          <select id="assetStatus">
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+            <option value="Maintenance">Maintenance</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea id="assetDesc" placeholder="Optional description…" rows="3"></textarea>
+      </div>
+      <p class="form-tip"><i class="fa-solid fa-info-circle"></i> You can also click on the map to set coordinates.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelModal">Cancel</button>
+      <button class="btn btn-primary" id="saveAsset"><i class="fa-solid fa-floppy-disk"></i> Save Asset</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Asset Info Panel ────────────────────────────────────────────────── -->
+<div class="info-panel" id="infoPanel">
+  <div class="info-panel-header">
+    <span id="infoPanelTitle">Asset Details</span>
+    <button id="closeInfoPanel"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="info-panel-body" id="infoPanelBody"></div>
+</div>
+
+<!-- ── Nearby Modal ────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="nearbyModal">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <span>Find Nearby Assets</span>
+      <button class="modal-close" id="closeNearbyModal"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Latitude</label>
+          <input type="number" id="nearbyLat" placeholder="28.6139" step="0.0001"/>
+        </div>
+        <div class="form-group">
+          <label>Longitude</label>
+          <input type="number" id="nearbyLng" placeholder="77.2090" step="0.0001"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Search Radius (km)</label>
+        <input type="number" id="nearbyRadius" value="5" min="0.5" max="100" step="0.5"/>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="cancelNearby">Cancel</button>
+      <button class="btn btn-primary" id="searchNearby"><i class="fa-solid fa-location-dot"></i> Search</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Leaflet -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
